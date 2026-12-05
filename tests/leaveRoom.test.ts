@@ -79,7 +79,7 @@ describe("leave room", () => {
     expect(addHumanSeat(room, "ada", "Ada")).toBeNull();
     expect(addHumanSeat(room, "ben", "Ben")).toBeNull();
     expect(startGame(room, "ada")).toBeNull();
-    expect(removeSeat(room, "ben")).toBe("Can't remove players after the deal.");
+    expect(removeSeat(room, "ada", "ben")).toBe("Can't remove players after the deal.");
     expect(room.seats.map((seat) => seat.id)).toEqual(["ada", "ben"]);
     expect(leaveSeat(room, "nobody")).toBeNull();
   });

@@ -208,28 +208,28 @@ function handleMessage(ws: WebSocket, raw: ClientMessage) {
       error = addBotSeat(room, raw.name, playerId);
       break;
     case "removePlayer":
-      error = removeSeat(room, raw.playerId);
+      error = removeSeat(room, playerId, raw.playerId);
       break;
     case "setJokers":
-      error = setJokers(room, raw.jokers);
+      error = setJokers(room, raw.jokers, playerId);
       break;
     case "setAcePoints":
-      error = setAcePoints(room, raw.acePoints === 1 ? 1 : 15);
+      error = setAcePoints(room, raw.acePoints === 1 ? 1 : 15, playerId);
       break;
     case "setWildFaceValue":
-      error = setWildFaceValue(room, raw.wildFaceValue);
+      error = setWildFaceValue(room, raw.wildFaceValue, playerId);
       break;
     case "setAutoMove":
-      error = setAutoMove(room, raw.autoMove);
+      error = setAutoMove(room, raw.autoMove, playerId);
       break;
     case "setWagerRules":
-      error = setWagerRules(room, raw.wagerRules);
+      error = setWagerRules(room, raw.wagerRules, playerId);
       break;
     case "setWagerStake":
-      error = setWagerStake(room, raw.stake);
+      error = setWagerStake(room, raw.stake, playerId);
       break;
     case "rollDealer":
-      error = rollDealer(room);
+      error = rollDealer(room, playerId);
       break;
     case "startGame":
       error = startGame(room, playerId);

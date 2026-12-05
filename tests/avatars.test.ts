@@ -52,7 +52,7 @@ describe("stock avatars and seat colors", () => {
     expect(toClientView(room, "john").players[0]?.avatar).toBe("hawk");
     expect(setSeatAvatar(room, "dad", "fox")).toBeNull();
     expect(room.seats.find((seat) => seat.id === "dad")?.avatar).toBe("fox");
-    expect(removeSeat(room, "dad")).toBeNull();
+    expect(removeSeat(room, "john", "dad")).toBeNull();
     expect(setSeatAvatar(room, "john", "fox")).toBeNull();
     expect(setSeatAvatar(room, "john", "cat")).toBeNull();
     expect(toClientView(room, "john").players[0]?.avatar).toBe("cat");
