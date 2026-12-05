@@ -45,6 +45,15 @@ describe("table session", () => {
     expect(readTableSession(store)).toBeNull();
   });
 
+  it("persists the seat session secret for reconnect", () => {
+    const store = new MemoryStorage();
+    writeTableSession(
+      { roomCode: "KITE-7", playerId: "p1", createdAt: 7, sessionSecret: "seat-secret" },
+      store,
+    );
+    expect(readTableSession(store)?.sessionSecret).toBe("seat-secret");
+  });
+
   it("ignores a broken blob", () => {
     const store = new MemoryStorage();
     store.setItem(TABLE_SESSION_KEY, "{not json");

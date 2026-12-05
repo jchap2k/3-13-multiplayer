@@ -50,7 +50,32 @@ const PORT = Number(process.env.PORT || 43133);
 const isProd = process.env.NODE_ENV === "production";
 
 const rooms = new Map<string, Room>();
-const sockets = new Map<WebSocket, { playerId: string; roomCode: string; name: string }>();
+type SocketMeta = { playerId: string; roomCode: string; name: string; sessionSecret: string };
+
+const sockets = new Map<WebSocket, SocketMeta>();
+
+function bindIdentity(meta: SocketMeta, claimedId?: string, secret?: string) {
+  const room = rooms.get(meta.roomCode);
+  if (secret && room) {
+    const seat = room.seats.find((item) => item.sessionSecret && item.sessionSecret === secret);
+    if (seat?.sessionSecret) {
+      meta.playerId = seat.id;
+      meta.sessionSecret = seat.sessionSecret;
+      return;
+    }
+  }
+  if (!claimedId) return;
+  if (room?.seats.some((seat) => seat.id === claimedId) && claimedId !== meta.playerId) return;
+  meta.playerId = claimedId;
+}
+
+function issueSeatSecret(ws: WebSocket, room: Room, playerId: string) {
+  const secret = room.seats.find((seat) => seat.id === playerId)?.sessionSecret;
+  if (!secret) return;
+  const meta = sockets.get(ws);
+  if (meta) meta.sessionSecret = secret;
+  send(ws, { type: "seat-session", secret });
+}
 
 function getRoom(code: string): Room {
   return openRoom(code).room;
@@ -114,25 +139,17 @@ function handleMessage(ws: WebSocket, raw: ClientMessage) {
   if (!meta) return;
 
   if (raw.type === "hello") {
-    meta.playerId = raw.playerId || meta.playerId;
+    bindIdentity(meta, raw.playerId || undefined, raw.sessionSecret);
     if (raw.name) meta.name = raw.name;
-    if (raw.name) {
-      const room = rooms.get(meta.roomCode);
-      if (room) renameSeat(room, meta.playerId, raw.name);
-    }
-    if (raw.avatar) {
-      const room = rooms.get(meta.roomCode);
-      if (room) setSeatAvatar(room, meta.playerId, raw.avatar);
-    }
-    if (typeof raw.learning === "boolean") {
-      const room = rooms.get(meta.roomCode);
-      if (room) setSeatLearning(room, meta.playerId, raw.learning);
-    }
     const room = rooms.get(meta.roomCode);
     if (room) {
+      if (raw.name) renameSeat(room, meta.playerId, raw.name);
+      if (raw.avatar) setSeatAvatar(room, meta.playerId, raw.avatar);
+      if (typeof raw.learning === "boolean") setSeatLearning(room, meta.playerId, raw.learning);
       markConnected(room, meta.playerId, true);
       send(ws, helloOk(room, meta.playerId, false));
       broadcast(room);
+      if (meta.sessionSecret) send(ws, { type: "seat-session", secret: meta.sessionSecret });
       sendChatSnapshot(ws, room.code);
     }
     return;
@@ -194,6 +211,7 @@ function handleMessage(ws: WebSocket, raw: ClientMessage) {
       if (!error && typeof raw.learning === "boolean") {
         setSeatLearning(room, playerId, raw.learning);
       }
+      if (!error) issueSeatSecret(ws, room, playerId);
       break;
     case "setLearning":
       error = setSeatLearning(room, playerId, raw.learning);
@@ -345,12 +363,18 @@ async function main() {
     const roomCode = requested && isValidRoomCode(requestedNorm)
       ? requestedNorm
       : randomRoomCode((c) => rooms.has(c));
-    const playerId = url.searchParams.get("player") || randomUUID();
-    sockets.set(ws, { playerId, roomCode, name: "Guest" });
+    const meta: SocketMeta = { playerId: randomUUID(), roomCode, name: "Guest", sessionSecret: "" };
+    sockets.set(ws, meta);
     const opened = openRoom(roomCode);
-    markConnected(opened.room, playerId, true);
-    send(ws, helloOk(opened.room, playerId, opened.created));
-    send(ws, { type: "state", state: toClientView(opened.room, playerId) });
+    bindIdentity(
+      meta,
+      url.searchParams.get("player") || undefined,
+      url.searchParams.get("session") || undefined,
+    );
+    markConnected(opened.room, meta.playerId, true);
+    send(ws, helloOk(opened.room, meta.playerId, opened.created));
+    send(ws, { type: "state", state: toClientView(opened.room, meta.playerId) });
+    if (meta.sessionSecret) send(ws, { type: "seat-session", secret: meta.sessionSecret });
     sendChatSnapshot(ws, roomCode);
     if (requestedInvalid) {
       send(ws, { type: "error", message: ROOM_CODE_HINT });

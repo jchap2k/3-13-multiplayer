@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import {
   buildShoe,
   dealCountForRound,
@@ -71,6 +71,7 @@ export interface Seat {
   learning: boolean;
   /** Snapshot at Start — ingest uses this, not a mid-match toggle. */
   learningMatch: boolean;
+  sessionSecret: string | null;
 }
 
 export interface Room {
@@ -208,6 +209,7 @@ export function addHumanSeat(room: Room, playerId: string, name: string, avatar?
     mailboxHandle: normalizeHandle(seatedName),
     learning: false,
     learningMatch: false,
+    sessionSecret: randomBytes(24).toString("base64url"),
   });
   if (!room.hostId) room.hostId = playerId;
   ensureHost(room);
@@ -246,6 +248,7 @@ export function addBotSeat(room: Room, name?: string, playerId?: string): string
     mailboxHandle: null,
     learning: false,
     learningMatch: false,
+    sessionSecret: null,
   });
   room.message = `${botName} sat down (bot).`;
   ensureHost(room);
