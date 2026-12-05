@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChatMessage } from "@shared/chat";
-import type { ClientMessage, ClientView, ServerMessage } from "@shared/types";
+import { parseServerPayload } from "@shared/protocol";
+import type { ClientMessage, ClientView } from "@shared/types";
 import { isValidRoomCode, normalizeRoomCode, pendingInvalidRoom, ROOM_CODE_HINT } from "@shared/roomCode";
 import {
   BACK_HINT,
@@ -176,7 +177,12 @@ export function App() {
       scheduleReconnect();
     };
     ws.onmessage = (event) => {
-      const msg = JSON.parse(String(event.data)) as ServerMessage;
+      const msg = parseServerPayload(String(event.data));
+      if (!msg) {
+        setBanner("Bad message.");
+        setTimeout(() => setBanner(null), 7000);
+        return;
+      }
       if (msg.type === "seat-session") rememberSecret(msg.secret);
       if (msg.type === "hello-ok") {
         if (lastRoomRef.current && lastRoomRef.current !== msg.roomCode) {
