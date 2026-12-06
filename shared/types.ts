@@ -95,7 +95,7 @@ export interface ClientView {
 }
 
 export type ClientMessage =
-  | { type: "hello"; playerId: string; name?: string; avatar?: string; learning?: boolean }
+  | { type: "hello"; playerId: string; name?: string; avatar?: string; learning?: boolean; sessionSecret?: string }
   | { type: "join"; roomCode: string }
   | { type: "newRoom" }
   | { type: "setName"; name: string }
@@ -128,5 +128,6 @@ export type ServerMessage =
   | { type: "state"; state: ClientView }
   | { type: "error"; message: string }
   | { type: "hello-ok"; playerId: string; roomCode: string; createdAt: number; resumed: boolean }
+  | { type: "seat-session"; secret: string }
   | { type: "chat"; messages: ChatMessage[] }
   | { type: "chat-append"; message: ChatMessage };

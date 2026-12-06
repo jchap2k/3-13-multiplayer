@@ -12,7 +12,7 @@ import {
 } from "@shared/resume";
 import { useA11y } from "./lib/A11yContext";
 import { useLearning } from "./lib/LearningContext";
-import { readTableSession, sessionEpoch, writeTableSession } from "./lib/session";
+import { readSeatSecret, readTableSession, sessionEpoch, writeSeatSecret, writeTableSession } from "./lib/session";
 import { readAvatar, writeAvatar } from "./lib/avatar";
 import { getPlayerId, readRoomEpoch, roomFromUrl, writeRoomEpoch, writeRoomToUrl } from "./lib/utils";
 import { useSitName } from "./lib/NameContext";
@@ -67,6 +67,7 @@ export function App() {
   avatarRef.current = avatar;
   const learningRef = useRef(learning);
   learningRef.current = learning;
+  const secretRef = useRef(readSeatSecret() || readTableSession()?.sessionSecret || "");
 
   function clearHold() {
     urlHoldRef.current = null;
@@ -76,7 +77,12 @@ export function App() {
   function rememberTable(code: string, createdAt: number) {
     lastRoomRef.current = code;
     writeRoomEpoch(code, createdAt);
-    writeTableSession({ roomCode: code, playerId, createdAt });
+    writeTableSession({
+      roomCode: code,
+      playerId,
+      createdAt,
+      ...(secretRef.current ? { sessionSecret: secretRef.current } : {}),
+    });
     if (!urlHoldRef.current) {
       writeRoomToUrl(code);
       setJoinCode(code);
@@ -89,6 +95,24 @@ export function App() {
     writeRoomToUrl(code);
     setJoinCode(code);
     setBanner(null);
+  }
+
+  function helloMessage(): ClientMessage {
+    return {
+      type: "hello",
+      playerId,
+      name: nameRef.current,
+      learning: learningRef.current,
+      ...(avatarRef.current ? { avatar: avatarRef.current } : {}),
+      ...(secretRef.current ? { sessionSecret: secretRef.current } : {}),
+    };
+  }
+
+  function rememberSecret(secret: string) {
+    secretRef.current = secret;
+    writeSeatSecret(secret);
+    const existing = readTableSession();
+    if (existing) writeTableSession({ ...existing, sessionSecret: secret });
   }
 
   function send(message: ClientMessage) {
@@ -133,6 +157,7 @@ export function App() {
     }
     const proto = window.location.protocol === "https:" ? "wss" : "ws";
     const params = new URLSearchParams({ player: playerId });
+    if (secretRef.current) params.set("session", secretRef.current);
     if (room && isValidRoomCode(normalizeRoomCode(room))) {
       params.set("room", normalizeRoomCode(room));
     }
@@ -141,15 +166,7 @@ export function App() {
     ws.onopen = () => {
       attemptRef.current = 0;
       setConnected(true);
-      ws.send(
-        JSON.stringify({
-          type: "hello",
-          playerId,
-          name: nameRef.current,
-          learning: learningRef.current,
-          ...(avatarRef.current ? { avatar: avatarRef.current } : {}),
-        } satisfies ClientMessage),
-      );
+      ws.send(JSON.stringify(helloMessage()));
     };
     ws.onclose = () => {
       setConnected(false);
@@ -160,6 +177,7 @@ export function App() {
     };
     ws.onmessage = (event) => {
       const msg = JSON.parse(String(event.data)) as ServerMessage;
+      if (msg.type === "seat-session") rememberSecret(msg.secret);
       if (msg.type === "hello-ok") {
         if (lastRoomRef.current && lastRoomRef.current !== msg.roomCode) {
           setMessages([]);
@@ -237,15 +255,7 @@ export function App() {
         forceReconnect();
         return;
       }
-      ws.send(
-        JSON.stringify({
-          type: "hello",
-          playerId,
-          name: nameRef.current,
-          learning: learningRef.current,
-          ...(avatarRef.current ? { avatar: avatarRef.current } : {}),
-        } satisfies ClientMessage),
-      );
+      ws.send(JSON.stringify(helloMessage()));
     }
 
     function onPageShow(event: PageTransitionEvent) {
