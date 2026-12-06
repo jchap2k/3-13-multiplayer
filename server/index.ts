@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import express from "express";
 import { WebSocketServer, type WebSocket } from "ws";
+import { parseClientPayload } from "../shared/protocol.js";
 import type { ClientMessage, ServerMessage } from "../shared/types.js";
 import { discordVoiceUrlFromEnv } from "../shared/discord.js";
 import { normalizeHandle } from "../shared/mailboxStats.js";
@@ -380,14 +381,17 @@ async function main() {
       send(ws, { type: "error", message: ROOM_CODE_HINT });
     }
 
-    ws.on("message", (data) => {
-      try {
-        const parsed = JSON.parse(String(data)) as ClientMessage;
-        handleMessage(ws, parsed);
-      } catch (err) {
-        console.error("ws message failed", err);
+    ws.on("message", (data, isBinary) => {
+      if (isBinary) {
         send(ws, { type: "error", message: "Bad message." });
+        return;
       }
+      const parsed = parseClientPayload(String(data));
+      if (!parsed) {
+        send(ws, { type: "error", message: "Bad message." });
+        return;
+      }
+      handleMessage(ws, parsed);
     });
 
     ws.on("close", () => {
