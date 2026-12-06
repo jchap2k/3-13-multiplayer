@@ -303,13 +303,25 @@ export function leaveSeat(room: Room, playerId: string): string | null {
   return null;
 }
 
-export function removeSeat(room: Room, playerId: string): string | null {
+export function removeSeat(room: Room, actorId: string, targetId: string): string | null {
   if (room.phase !== "lobby") return "Can't remove players after the deal.";
-  return leaveSeat(room, playerId);
+  if (actorId !== targetId && actorId !== room.hostId) {
+    return "Only the host can remove another player.";
+  }
+  return leaveSeat(room, targetId);
 }
 
-export function setJokers(room: Room, jokers: boolean): string | null {
+function denyUnlessHost(room: Room, actorId: string | undefined, message: string): string | null {
+  if (actorId === undefined || actorId === room.hostId) return null;
+  return message;
+}
+
+const HOST_RULES = "Only the host can change house rules.";
+
+export function setJokers(room: Room, jokers: boolean, actorId?: string): string | null {
   if (room.phase !== "lobby") return "House rules are locked after the start.";
+  const denied = denyUnlessHost(room, actorId, HOST_RULES);
+  if (denied) return denied;
   room.jokers = jokers;
   room.message = jokers
     ? "Jokers on — 2 extra permanent wilds per deck."
@@ -318,8 +330,10 @@ export function setJokers(room: Room, jokers: boolean): string | null {
   return null;
 }
 
-export function setAcePoints(room: Room, acePoints: AcePoints): string | null {
+export function setAcePoints(room: Room, acePoints: AcePoints, actorId?: string): string | null {
   if (room.phase !== "lobby") return "House rules are locked after the start.";
+  const denied = denyUnlessHost(room, actorId, HOST_RULES);
+  if (denied) return denied;
   room.acePoints = acePoints === 1 ? 1 : 15;
   room.message =
     room.acePoints === 15
@@ -329,8 +343,10 @@ export function setAcePoints(room: Room, acePoints: AcePoints): string | null {
   return null;
 }
 
-export function setWildFaceValue(room: Room, wildFaceValue: boolean): string | null {
+export function setWildFaceValue(room: Room, wildFaceValue: boolean, actorId?: string): string | null {
   if (room.phase !== "lobby") return "House rules are locked after the start.";
+  const denied = denyUnlessHost(room, actorId, HOST_RULES);
+  if (denied) return denied;
   room.wildFaceValue = wildFaceValue;
   room.message = wildFaceValue
     ? "Caught wilds score face value. Jokers score 0."
@@ -339,8 +355,10 @@ export function setWildFaceValue(room: Room, wildFaceValue: boolean): string | n
   return null;
 }
 
-export function setAutoMove(room: Room, autoMove: boolean): string | null {
+export function setAutoMove(room: Room, autoMove: boolean, actorId?: string): string | null {
   if (room.phase !== "lobby") return "House rules are locked after the start.";
+  const denied = denyUnlessHost(room, actorId, HOST_RULES);
+  if (denied) return denied;
   room.autoMove = autoMove;
   room.message = autoMove
     ? "Idle auto-move on — humans get 3 minutes, then the table plays."
@@ -349,8 +367,10 @@ export function setAutoMove(room: Room, autoMove: boolean): string | null {
   return null;
 }
 
-export function setWagerRules(room: Room, wagerRules: boolean): string | null {
+export function setWagerRules(room: Room, wagerRules: boolean, actorId?: string): string | null {
   if (room.phase !== "lobby") return "House rules are locked after the start.";
+  const denied = denyUnlessHost(room, actorId, HOST_RULES);
+  if (denied) return denied;
   room.wagerRules = wagerRules;
   room.message = wagerRules
     ? `Wager rules on — play-money chips, ${formatPlayMoney(room.wagerStakeStart)} start. Losers pay the winner.`
@@ -359,8 +379,10 @@ export function setWagerRules(room: Room, wagerRules: boolean): string | null {
   return null;
 }
 
-export function setWagerStake(room: Room, stake: number): string | null {
+export function setWagerStake(room: Room, stake: number, actorId?: string): string | null {
   if (room.phase !== "lobby") return "House rules are locked after the start.";
+  const denied = denyUnlessHost(room, actorId, HOST_RULES);
+  if (denied) return denied;
   const next = clampStake(stake);
   room.wagerStakeStart = next;
   room.wagerStake = next;
@@ -381,7 +403,9 @@ function resetWagerRuntime(room: Room) {
   room.wagerSettlement = null;
 }
 
-export function rollDealer(room: Room): string | null {
+export function rollDealer(room: Room, actorId?: string): string | null {
+  const denied = denyUnlessHost(room, actorId, "Only the host can pick the first dealer.");
+  if (denied) return denied;
   if (room.seats.length < 1) return "Need someone seated first.";
   const pick = room.seats[Math.floor(Math.random() * room.seats.length)];
   room.dealerId = pick.id;

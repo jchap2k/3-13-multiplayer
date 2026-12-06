@@ -119,6 +119,7 @@ export function Lobby({
   }
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const joinUrl = `${origin}${state.joinPath}`;
+  const houseLocked = Boolean(heldInvalidCode) || !state.isHost;
   const playerCount = Math.max(state.players.length, 2);
   const decks = deckCountForPlayers(playerCount);
   const cards = decks * 52 + (state.jokers ? decks * 2 : 0);
@@ -334,7 +335,7 @@ export function Lobby({
                     {state.isHost && onSetBotPlay && !player.isBot ? (
                       <AutoPlayCheck player={player} onToggle={onSetBotPlay} />
                     ) : null}
-                    {state.phase === "lobby" && (player.isBot || player.isYou) ? (
+                    {state.phase === "lobby" && (player.isYou || (state.isHost && player.isBot)) ? (
                       <button
                         className="text-xs text-emerald-100/50 underline"
                         onClick={() => onRemove(player.id)}
@@ -365,7 +366,7 @@ export function Lobby({
             <Checkbox
               label="House: add jokers (2 per deck) as extra permanent wilds"
               checked={state.jokers}
-              disabled={Boolean(heldInvalidCode)}
+              disabled={houseLocked}
               onChange={(e) => onJokers(e.currentTarget.checked)}
             />
           </div>
@@ -380,7 +381,7 @@ export function Lobby({
               <Button
                 size="sm"
                 variant={state.acePoints === 15 ? "gold" : "outline"}
-                disabled={Boolean(heldInvalidCode)}
+                disabled={houseLocked}
                 onClick={() => onAcePoints(15)}
               >
                 Aces score 15 (default)
@@ -388,7 +389,7 @@ export function Lobby({
               <Button
                 size="sm"
                 variant={state.acePoints === 1 ? "gold" : "outline"}
-                disabled={Boolean(heldInvalidCode)}
+                disabled={houseLocked}
                 onClick={() => onAcePoints(1)}
               >
                 Aces score 1
@@ -407,7 +408,7 @@ export function Lobby({
               <Checkbox
                 label="Caught wilds = face value"
                 checked={state.wildFaceValue}
-                disabled={Boolean(heldInvalidCode)}
+                disabled={houseLocked}
                 onChange={(e) => onWildFaceValue(e.currentTarget.checked)}
               />
             </div>
@@ -421,7 +422,7 @@ export function Lobby({
               <Checkbox
                 label="On: 3 minute (180s) countdown, then the table plays a legal move if a human stalls"
                 checked={state.autoMove}
-                disabled={Boolean(heldInvalidCode)}
+                disabled={houseLocked}
                 onChange={(e) => onAutoMove(e.currentTarget.checked)}
               />
             </div>
@@ -439,7 +440,7 @@ export function Lobby({
               <Checkbox
                 label={`On: play-money wager — ${formatPlayMoney(state.wagerStake)} start, losers pay the winner`}
                 checked={state.wagerRules}
-                disabled={Boolean(heldInvalidCode)}
+                disabled={houseLocked}
                 onChange={(e) => onWagerRules(e.currentTarget.checked)}
               />
             </div>
@@ -455,7 +456,7 @@ export function Lobby({
                       key={amount}
                       size="sm"
                       variant={state.wagerStake === amount ? "gold" : "outline"}
-                      disabled={Boolean(heldInvalidCode)}
+                      disabled={houseLocked}
                       onClick={() => onWagerStake(amount)}
                     >
                       {formatPlayMoney(amount)}
@@ -472,7 +473,7 @@ export function Lobby({
                     aria-label="Custom starting stake"
                     className="h-8 w-24"
                     value={state.wagerStake}
-                    disabled={Boolean(heldInvalidCode)}
+                    disabled={houseLocked}
                     onChange={(e) => onWagerStake(Number(e.target.value))}
                   />
                 </div>
@@ -481,7 +482,7 @@ export function Lobby({
           </div>
 
           <div className="mt-4 flex flex-wrap gap-2">
-            <Button variant="outline" onClick={onRoll} disabled={Boolean(heldInvalidCode)}>
+            <Button variant="outline" onClick={onRoll} disabled={houseLocked}>
               <Dices className="h-4 w-4" />
               {state.dealerName ? "Re-roll" : "Pick first dealer"}
             </Button>
