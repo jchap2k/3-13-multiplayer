@@ -7,6 +7,7 @@ import express from "express";
 import { WebSocketServer, type WebSocket } from "ws";
 import type { ClientMessage, ServerMessage } from "../shared/types.js";
 import { discordVoiceUrlFromEnv } from "../shared/discord.js";
+import { normalizeHandle } from "../shared/mailboxStats.js";
 import { donateUrlFromEnv } from "../shared/donate.js";
 import { isValidRoomCode, normalizeRoomCode, randomRoomCode, ROOM_CODE_HINT } from "../shared/roomCode.js";
 import {
@@ -259,13 +260,18 @@ function handleMessage(ws: WebSocket, raw: ClientMessage) {
       break;
     case "forgetSitStats": {
       const seat = room.seats.find((item) => item.id === playerId);
-      if (!seat || seat.isBot) {
+      const own = seat && !seat.isBot ? seat.mailboxHandle : null;
+      if (!own) {
         error = "Join to take a name off the Stats board.";
         break;
       }
-      if (raw.what === "worst") error = forgetSitWorst(raw.handle);
-      else if (raw.what === "restoreWorst") error = restoreSitWorst(raw.handle);
-      else error = wipeSitStats(raw.handle);
+      if (normalizeHandle(raw.handle) !== own) {
+        error = "You can only change your own sit-name stats.";
+        break;
+      }
+      if (raw.what === "worst") error = forgetSitWorst(own);
+      else if (raw.what === "restoreWorst") error = restoreSitWorst(own);
+      else error = wipeSitStats(own);
       break;
     }
     default:
