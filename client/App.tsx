@@ -268,7 +268,6 @@ export function App() {
       ws?.close();
     };
     // One socket for the tab lifetime; reconnect uses URL + persisted session.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
